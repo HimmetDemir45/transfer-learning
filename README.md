@@ -1,147 +1,58 @@
-# 💊 Pharmaceutical Drugs & Vitamins Classification: Enhanced Transfer Learning Model
+# Pharmaceutical Drugs & Vitamins Classification
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
-## 📖 Executive Summary
+Image classification of 10 classes of drugs and vitamins with transfer learning. The project went through three steps:
+a weak VGG16 baseline, an improved ResNet50 model, and a GPU-optimized version with fine-tuning.
 
-This project focuses on solving **low accuracy and underfitting problems** commonly observed in basic transfer learning approaches applied to pharmaceutical image classification.
+Dataset: [Pharmaceutical Drugs and Vitamins – Synthetic Images (Kaggle)](https://www.kaggle.com/datasets/vencerlanz09/pharmaceutical-drugs-and-vitamins-synthetic-images)
+(10,000 images, 10 classes, 80/20 train/test split)
 
-The baseline approach (VGG16 with frozen layers) failed to exceed the **60% accuracy threshold**, mainly due to the visual similarity between pills, tablets, and vitamin packages. By redesigning the pipeline with a **ResNet50 backbone**, **advanced data augmentation**, and **mixed precision training**, the final model achieved **~87%+ validation accuracy** with stable convergence and strong generalization.
+![Dataset samples](dataset_samples.png)
 
----
+## Results
 
-## 📊 Dataset
+| Step | Model | Result |
+|---|---|---|
+| 1. Baseline | VGG16, frozen layers, no augmentation | 60.2% validation accuracy |
+| 2. Improved | ResNet50, data augmentation, mixed precision, EarlyStopping + ReduceLROnPlateau | 86.6% validation accuracy |
+| 3. Fine-tuning | Step 2 + top ResNet50 layers unfrozen, low learning rate | **89.9% test accuracy**, macro F1 0.90 |
 
-The project uses the following public Kaggle dataset:
+During fine-tuning validation accuracy went up to ~99%, but test accuracy stayed around 90%. So fine-tuning mostly
+fit the training distribution better; the frozen model in step 2 had already learned most of what generalizes.
 
-🔗 **Pharmaceutical Drugs and Vitamins (Synthetic Images)**
-[https://www.kaggle.com/datasets/vencerlanz09/pharmaceutical-drugs-and-vitamins-synthetic-images](https://www.kaggle.com/datasets/vencerlanz09/pharmaceutical-drugs-and-vitamins-synthetic-images)
+Baseline (step 1):
 
-The dataset contains synthetic but highly diverse images of:
+![Baseline](first_version.png)
 
-* Pharmaceutical drugs
-* Vitamin pills
-* Different packaging styles
-* Various orientations, scales, and lighting conditions
+Improved model (step 2):
 
-This diversity makes the dataset ideal for evaluating transfer learning robustness.
+![Improved model](final_version.png)
 
----
+## What changed between steps
 
-## 📉 The Problem: Structural Limitations
+**Step 1 → 2** (`transfer_learning.py`)
+- VGG16 replaced with ResNet50 (ImageNet weights), Global Average Pooling + Dense(256) + Dropout head
+- Augmentation: rotation, shift, shear, zoom, horizontal flip
+- `mixed_float16` for faster training and less VRAM
+- EarlyStopping and ReduceLROnPlateau
 
-Initial experiments revealed that the baseline model lacked sufficient learnable capacity for this domain.
+**Step 2 → 3** (`gpu_finetuning.py`)
+- GPU check and memory growth (prevents out-of-memory errors), batch size 64
+- Checkpointing and saved training history, so a stopped run can continue
+- Optional fine-tuning phase: top layers of ResNet50 unfrozen with a lower learning rate
+- Classification report, confusion matrix and sample predictions
 
-### Baseline Model Analysis
+## Running
 
-* **Architecture:** VGG16 (ImageNet weights, frozen convolutional layers)
-* **Critical Limitation:** Acted only as a static feature extractor
-* **Training Duration:** Limited epochs
-* **Data Handling:** No augmentation
-* **Performance:** ~60% accuracy with unstable loss behavior
-
-### Visual Evidence
-
-![Baseline Metrics](first_version.png)
-
-*Figure 1: Baseline training metrics showing low accuracy and volatile loss, indicating underfitting.*
-
----
-
-## 🛠️ The Solution: Deep Engineering
-
-Rather than increasing epochs blindly, targeted architectural and data-centric improvements were applied.
-
-### 1️⃣ Architectural Upgrade (VGG16 ➡️ ResNet50)
-
-The model was upgraded to **ResNet50**, enabling deeper feature learning through residual connections.
-
-Key design choices:
-
-* **Pretrained ImageNet weights**
-* **Global Average Pooling** to reduce parameters
-* **Custom Dense Layers** (256 units, ReLU)
-* **Dropout** for regularization
-
----
-
-### 2️⃣ Advanced Data Augmentation
-
-To simulate real-world variations and prevent memorization, a strong augmentation pipeline was introduced:
-
-```python
-train_generator = ImageDataGenerator(
-    rotation_range=20,
-    width_shift_range=0.2,
-    height_shift_range=0.2,
-    shear_range=0.2,
-    zoom_range=0.2,
-    horizontal_flip=True
-)
-```
-
-This helped the model learn orientation-invariant and scale-invariant features.
-
----
-
-### 3️⃣ Optimization & Training Strategy
-
-* **Mixed Precision Training (`mixed_float16`)** for faster GPU computation and lower memory usage
-* **Callbacks Used:**
-
-  * `EarlyStopping` (monitoring validation accuracy)
-  * `ReduceLROnPlateau` (adaptive learning rate scheduling)
-
----
-
-## 📊 Results
-
-The applied improvements resulted in a significant performance boost.
-
-| Metric              | Baseline (VGG16)  | Final Model (ResNet50)   | Impact     |
-| ------------------- | ----------------- | ------------------------ | ---------- |
-| Metric              | Baseline (VGG16)  | Final Model (ResNet50)   | Impact     |
-| ------              | ----------------- | ------------------------ | --------   |
-| Training Accuracy   | 0.5661            | 0.8442                   | 🚀 +27.8%  |
-| Validation Accuracy | 0.6019            | 0.8662                   | 🚀 +26.4%  |
-| Training Loss       | 1.3289            | 0.4491                   | ✅ Improved |
-| Validation Loss     | 1.9539            | 0.3968                   | ✅ Stable   |
-| Learning Rate       | 1e-4              | 1e-4                     | ⚙️ Tuned   |
-
----
-
-## 📈 Final Performance Analysis
-
-![Final Metrics](final_version.png)
-
-*Figure 2: Final training curves showing stable convergence and minimal overfitting.*
-
----
-
-## 🧪 Dataset Samples
-
-![Dataset Samples](dataset_samples.png)
-
-*Figure 3: Sample images from the pharmaceutical drugs and vitamins dataset.*
-
----
-
-## 🛠️ Running the Project
+Download the dataset from Kaggle and extract it into a folder named `Dataset/` next to the scripts.
 
 ```bash
-git clone https://github.com/HimmetDemir45/transfer-learning.git
-cd transfer-learning
-pip install tensorflow pandas numpy matplotlib scikit-learn
-python transferLearning.py
+pip install -r requirements.txt
+python transfer_learning.py    # step 2
+python gpu_finetuning.py       # step 3 (runs on CPU too, but very slowly; asks whether to fine-tune)
 ```
 
----
-
-## 👨‍💻 Author
-
-**Himmet**
-GitHub: [https://github.com/HimmetDemir45](https://github.com/HimmetDemir45)
-
-This project is open-source and developed for **educational and research purposes**.
+The GPU version was originally a separate repo (`gpu-accelerated-transfer-learning`) and was merged here with its history.

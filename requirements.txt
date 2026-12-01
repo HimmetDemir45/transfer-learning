@@ -1,0 +1,7 @@
+tensorflow
+keras-preprocessing
+pandas
+numpy
+matplotlib
+scikit-learn
+seaborn
